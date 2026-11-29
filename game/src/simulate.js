@@ -6,9 +6,9 @@ export function createSim() {
   const engine = Matter.Engine.create({ enableSleeping: false });
   engine.gravity.y = 1;
   // More solver iterations keep welded joints rigid under load.
-  engine.constraintIterations = 6;
-  engine.positionIterations = 8;
-  engine.velocityIterations = 6;
+  engine.constraintIterations = 10;
+  engine.positionIterations = 10;
+  engine.velocityIterations = 8;
   const world = engine.world;
   return {
     engine, world,

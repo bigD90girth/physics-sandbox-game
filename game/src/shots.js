@@ -16,7 +16,10 @@ function put(game, key, x, y, angle = 0) {
   game.sim.placed.push(rec);
   game.sim.spent += def.cost;
   for (const other of Matter.Composite.allBodies(game.sim.world)) {
-    if (other === body || (other.isStatic && other.label !== 'anchor')) continue;
+    if (other === body) continue;
+    // Same rule as tools.js: static scenery never welds; anchors and
+    // placed parts do, or the scene has no joints at all.
+    if (other.isStatic && (other.label === 'ground' || other.label === 'pad')) continue;
     const a = body.bounds, b = other.bounds;
     if (a.max.x + 10 >= b.min.x && a.min.x - 10 <= b.max.x &&
         a.max.y + 10 >= b.min.y && a.min.y - 10 <= b.max.y) {
@@ -45,12 +48,11 @@ export function shotCover(game) {
   put(game, 'block', 640, 360);
   put(game, 'ball', 560, 380);
   game.startTest();
-  runSteps(game, 150);
+  runSteps(game, 260);
   game.freezeShot = true;
 }
-
-// Vehicle ready to roll: built on the cliff edge, wheels on the ground,
-// frame complete. Shown in build mode so the assembly reads whole.
+// over the pit, wheels still on their axles. Frozen at 20 steps, when
+// the frame is centred over the gap.
 export function shotVehicle(game) {
   put(game, 'wood', 480, 580, 0);
   put(game, 'wood', 480, 540, 0);
@@ -59,6 +61,8 @@ export function shotVehicle(game) {
   put(game, 'steel', 480, 560, 0);
   put(game, 'block', 480, 548);
   game.tools.mouse = { x: -100, y: -100 };   // keep the ghost preview off screen
+  game.startTest();
+  runSteps(game, 20);
   game.freezeShot = true;
 }
 

@@ -59,7 +59,9 @@ export function startTest() {
   if (game.challenge.key === 'tower') hangWreckingBall(sim, game.challenge);
   if (game.challenge.key === 'free') hangWreckingBall(sim, { crane: { x: 640, y: 120 }, ballR: 36 });
   if (game.challenge.key === 'vehicle') {
-    for (const p of sim.placed) Matter.Body.setVelocity(p.body, { x: 10, y: -3 });
+    // Gentle launch: the kick only starts the roll, the wheel motors do
+    // the driving. The old hard kick (10, -3) tore the axles on test start.
+    for (const p of sim.placed) Matter.Body.setVelocity(p.body, { x: 6, y: -1.5 });
   }
   testBtn.textContent = 'STOP';
   testBtn.classList.add('test-on');
@@ -168,11 +170,13 @@ function frame(now) {
   game.cloudDrift = (now / 1000) % 400;
   if (!game.freezeShot && sim.testing) {
     stepSim(sim);
-    // Vehicle motors: keep the wheels driving while testing.
+    // Vehicle motors: keep the wheels driving while testing. 0.01 keeps
+    // the drive strong enough to cross without outrunning the axles
+    // (0.02 was ~20x gravity on each wheel and dragged them off the frame).
     if (game.challenge.key === 'vehicle') {
       for (const p of sim.placed) {
         if (p.def.key === 'wheel') {
-          Matter.Body.applyForce(p.body, p.body.position, { x: 0.02 * p.body.mass, y: 0 });
+          Matter.Body.applyForce(p.body, p.body.position, { x: 0.01 * p.body.mass, y: 0 });
         }
       }
     }

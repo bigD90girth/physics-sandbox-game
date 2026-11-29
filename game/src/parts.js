@@ -106,10 +106,13 @@ export function weldTo(world, welds, body, other) {
   if (body.label === 'wheel' || other.label === 'wheel') {
     const wheel = body.label === 'wheel' ? body : other;
     const fixed = wheel === body ? other : body;
-    // Axle: anchor to the point on the frame closest to the wheel centre,
-    // clamped inside the frame's bounds, so the wheel hangs from real wood.
+    // Axle: anchor at the wheel centre itself, so the constraint starts at
+    // rest length instead of yanking the wheel up into the frame on test
+    // start (clamping to the frame's bounds put the anchor ~30 px above
+    // the wheel centre). Only the horizontal anchor stays clamped inside
+    // the frame, so a side-placed wheel cannot lever the frame over.
     const cx = Math.max(fixed.bounds.min.x, Math.min(fixed.bounds.max.x, wheel.position.x));
-    const cy = Math.max(fixed.bounds.min.y, Math.min(fixed.bounds.max.y, wheel.position.y));
+    const cy = wheel.position.y;
     const w = Matter.Constraint.create({
       bodyA: wheel, pointA: { x: 0, y: 0 },
       bodyB: fixed,
@@ -158,7 +161,12 @@ export function weldTo(world, welds, body, other) {
 export function touchingBodies(world, body, gap = 10) {
   const out = [];
   for (const other of Matter.Composite.allBodies(world)) {
-    if (other === body || (other.isStatic && other.label !== 'anchor')) continue;
+    if (other === body) continue;
+    // Static scenery (ground, walls, pad) never welds; anchors and placed
+    // parts do. A part must join what it touches — skipping every static
+    // body left assemblies with no joints at all, so vehicles fell apart
+    // on test start.
+    if (other.isStatic && (other.label === 'ground' || other.label === 'pad')) continue;
     const a = body.bounds, b = other.bounds;
     if (a.max.x + gap >= b.min.x && a.min.x - gap <= b.max.x &&
         a.max.y + gap >= b.min.y && a.min.y - gap <= b.max.y) {

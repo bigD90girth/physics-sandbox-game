@@ -55,7 +55,8 @@ export function startTest() {
   sim.testing = true;
   sim.testTime = 0;
   game.scored = false;
-  if (game.challenge.key === 'bridge') spawnCrate(sim, game.challenge);
+  if (game.challenge.key === 'bridge') spawnCrate(sim, game.challenge, 0);
+  if (game.challenge.key === 'catapult') spawnCrate(sim, game.challenge, 0);
   if (game.challenge.key === 'tower') hangWreckingBall(sim, game.challenge);
   if (game.challenge.key === 'free') hangWreckingBall(sim, { crane: { x: 640, y: 120 }, ballR: 36 });
   if (game.challenge.key === 'vehicle') {
@@ -116,8 +117,10 @@ for (const key of PART_ORDER) {
   const b = document.createElement('button');
   b.className = 'pbtn';
   b.dataset.key = key;
-  b.innerHTML = `<span class="sw" style="background:${def.color}"></span>${def.label} · ${def.cost}`;
-  b.onclick = () => { selectPart(game.tools, key); hintEl.textContent = `${def.label} selected — click the yard to place it.`; };
+  // Ten parts now fill the bar, so the cost lives in the hint line on
+  // selection instead of on every button.
+  b.innerHTML = `<span class="sw" style="background:${def.color}"></span>${def.label}`;
+  b.onclick = () => { selectPart(game.tools, key); hintEl.textContent = `${def.label} selected (${def.cost} budget) — click the yard to place it.`; };
   partsEl.appendChild(b);
 }
 const delBtn = document.createElement('button');
@@ -151,8 +154,9 @@ cv.addEventListener('click', (e) => {
 });
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (k >= '1' && k <= '7') selectPart(game.tools, PART_ORDER[Number(k) - 1]);
-  else if (k === '8') selectPart(game.tools, 'delete');
+  // Keys 1-9 pick parts 1-9, 0 picks part 10; Del deletes.
+  if (k >= '1' && k <= '9') selectPart(game.tools, PART_ORDER[Number(k) - 1]);
+  else if (k === '0') selectPart(game.tools, PART_ORDER[9]);
   else if (k === 't') { if (game.sim.testing) stopTest(); else startTest(); }
   else if (k === 'b') { if (game.sim.testing) stopTest(); }
   else if (k === 'r') { if (game.sim.testing) stopTest(); clearPlaced(game.sim); updateUI(); }
@@ -180,6 +184,14 @@ function frame(now) {
         }
       }
     }
+    // Motor wheels spin themselves while testing: ramp up to a steady
+    // 0.45 rad/step, so a motor welded to a frame drives it forward.
+    for (const p of sim.placed) {
+      if (p.def.key === 'motor') {
+        Matter.Body.setAngularVelocity(p.body,
+          Math.min(p.body.angularVelocity + 0.03, 0.45));
+      }
+    }
     const ch = game.challenge;
     if (ch.testSeconds > 0 && !game.scored && sim.testTime >= ch.testSeconds) {
       game.scored = true;
@@ -204,7 +216,7 @@ updateUI();
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 if (shot && SHOTS[shot]) {
-  const want = { cover: 'tower', vehicle: 'vehicle', build: 'bridge', result: 'bridge' }[shot];
+  const want = { cover: 'tower', vehicle: 'vehicle', bridge: 'bridge', domino: 'domino' }[shot];
   if (want !== game.challenge.key) switchChallenge(want);
   SHOTS[shot](game);
   updateUI();

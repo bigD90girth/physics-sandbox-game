@@ -68,9 +68,47 @@ export const PARTS = {
     key: 'rope', label: 'Rope', cost: 5, color: '#d8c49a', dark: '#a68d5f',
     kind: 'rope',
   },
+  spring: {
+    key: 'spring', label: 'Spring', cost: 9, color: '#e8b23a', dark: '#9a7420',
+    w: 120, h: 20, kind: 'spring',
+    body(x, y, angle) {
+      // A bouncy coil beam: restitution near 1, so balls and crates
+      // launched onto it fly back off. Heavy, so it stays put and the
+      // bounce goes into the ball instead of shoving the coil away.
+      // Drawn as a zigzag coil.
+      return Matter.Bodies.rectangle(x, y, this.w, this.h, {
+        angle, density: 0.008, friction: 0.3, restitution: 0.92,
+        label: 'spring', render: { fillStyle: this.color },
+      });
+    },
+  },
+  motor: {
+    key: 'motor', label: 'Motor', cost: 12, color: '#2fb3a3', dark: '#1a6f66',
+    r: 22, kind: 'motor',
+    body(x, y, angle) {
+      // A powered wheel: the game loop spins it while testing, so it
+      // drives whatever it is axle-welded to. Same size as a wheel.
+      return Matter.Bodies.circle(x, y, this.r, {
+        angle, density: 0.0012, friction: 0.9, frictionStatic: 0.8, restitution: 0.2,
+        label: 'motor', render: { fillStyle: this.color },
+      });
+    },
+  },
+  boulder: {
+    key: 'boulder', label: 'Boulder', cost: 10, color: '#5a5f6a', dark: '#33363d',
+    r: 26, kind: 'boulder',
+    body(x, y, angle) {
+      // Dead weight that smashes: four times a ball's density, no bounce.
+      // Drop it on a catapult arm or roll it down a ramp to start a chain.
+      return Matter.Bodies.circle(x, y, this.r, {
+        angle, density: 0.006, friction: 0.5, restitution: 0.05,
+        label: 'boulder', render: { fillStyle: this.color },
+      });
+    },
+  },
 };
 
-export const PART_ORDER = ['wood', 'steel', 'wheel', 'ball', 'block', 'pin', 'rope'];
+export const PART_ORDER = ['wood', 'steel', 'wheel', 'ball', 'block', 'pin', 'rope', 'spring', 'motor', 'boulder'];
 
 // A weld is a stiff zero-length constraint joining two bodies where they touch.
 export function weldBodies(bodyA, pointA, bodyB, pointB) {
@@ -100,11 +138,14 @@ export function shareGroup(world, body, other) {
 }
 
 // Join two bodies where they touch. Beams and blocks get two constraints
-// (a rigid joint — one point alone would let them pivot); a wheel gets a
-// single axle constraint at its centre so it can still spin.
+// (a rigid joint — one point alone would let them pivot); a wheel or a
+// motor gets a single axle constraint at its centre so it can still spin.
+// Every weld is labelled 'weld', so the tower's breakable joints can be
+// found later (rope links carry 'rope-link', pins carry 'pin').
 export function weldTo(world, welds, body, other) {
-  if (body.label === 'wheel' || other.label === 'wheel') {
-    const wheel = body.label === 'wheel' ? body : other;
+  if (body.label === 'wheel' || other.label === 'wheel' ||
+      body.label === 'motor' || other.label === 'motor') {
+    const wheel = (body.label === 'wheel' || body.label === 'motor') ? body : other;
     const fixed = wheel === body ? other : body;
     // Axle: anchor at the wheel centre itself, so the constraint starts at
     // rest length instead of yanking the wheel up into the frame on test
@@ -119,6 +160,7 @@ export function weldTo(world, welds, body, other) {
       pointB: { x: cx - fixed.position.x, y: cy - fixed.position.y },
       stiffness: 1, length: 0,
     });
+    w.label = 'weld';
     Matter.Composite.add(world, w);
     welds.push(w);
     shareGroup(world, body, other);
@@ -151,6 +193,7 @@ export function weldTo(world, welds, body, other) {
       bodyB: other, pointB: { x: p.x - other.position.x, y: p.y - other.position.y },
       stiffness: 1, damping: 0.1, length: 0,
     });
+    w.label = 'weld';
     Matter.Composite.add(world, w);
     welds.push(w);
   }
@@ -162,11 +205,11 @@ export function touchingBodies(world, body, gap = 10) {
   const out = [];
   for (const other of Matter.Composite.allBodies(world)) {
     if (other === body) continue;
-    // Static scenery (ground, walls, pad) never welds; anchors and placed
-    // parts do. A part must join what it touches — skipping every static
-    // body left assemblies with no joints at all, so vehicles fell apart
-    // on test start.
-    if (other.isStatic && (other.label === 'ground' || other.label === 'pad')) continue;
+    // Static scenery (ground) never welds; the tower pad DOES — it is
+    // the build plate the tower anchors to, so a tower stands on its
+    // welds instead of toppling as one loose piece when the ball hits.
+    // Anchors and placed parts weld too: a part must join what it touches.
+    if (other.isStatic && other.label === 'ground') continue;
     const a = body.bounds, b = other.bounds;
     if (a.max.x + gap >= b.min.x && a.min.x - gap <= b.max.x &&
         a.max.y + gap >= b.min.y && a.min.y - gap <= b.max.y) {

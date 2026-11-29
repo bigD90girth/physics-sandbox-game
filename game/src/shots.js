@@ -17,9 +17,10 @@ function put(game, key, x, y, angle = 0) {
   game.sim.spent += def.cost;
   for (const other of Matter.Composite.allBodies(game.sim.world)) {
     if (other === body) continue;
-    // Same rule as tools.js: static scenery never welds; anchors and
-    // placed parts do, or the scene has no joints at all.
-    if (other.isStatic && (other.label === 'ground' || other.label === 'pad')) continue;
+    // Same rule as tools.js: static ground never welds; the tower pad
+    // does, so the cover tower anchors to it. Anchors and placed parts
+    // weld, or the scene has no joints at all.
+    if (other.isStatic && other.label === 'ground') continue;
     const a = body.bounds, b = other.bounds;
     if (a.max.x + 10 >= b.min.x && a.min.x - 10 <= b.max.x &&
         a.max.y + 10 >= b.min.y && a.min.y - 10 <= b.max.y) {
@@ -30,23 +31,40 @@ function put(game, key, x, y, angle = 0) {
 }
 
 function runSteps(game, n) {
-  for (let i = 0; i < n; i++) stepSim(game.sim);
+  for (let i = 0; i < n; i++) {
+    // Mirror main.js: motors spin while testing, or a motor-triggered
+    // scene never moves (runSteps bypasses the game loop).
+    for (const p of game.sim.placed) {
+      if (p.def.key === 'motor') {
+        Matter.Body.setAngularVelocity(p.body,
+          Math.min(p.body.angularVelocity + 0.03, 0.45));
+      }
+    }
+    stepSim(game.sim);
+  }
 }
 
 // Cover: a tower mid-collapse under the wrecking ball, parts flying.
+// The tower is a proper welded stack — its layers sit 20 px apart, so
+// each beam touches the one below and welds to it, and the base beams
+// weld to the pad. The ball cannot topple it as one loose piece, so
+// instead its wood joints snap and the top comes off in pieces, which
+// is the collapse the challenge is about. Frozen at 260 steps, just
+// after the first big hit.
 export function shotCover(game) {
   const ch = game.challenge;
-  put(game, 'wood', 580, 600);
-  put(game, 'wood', 700, 600);
-  put(game, 'wood', 640, 560, 0);
-  put(game, 'wood', 580, 520);
-  put(game, 'wood', 700, 520);
-  put(game, 'steel', 640, 480, 0);
-  put(game, 'wood', 610, 440);
-  put(game, 'wood', 670, 440);
-  put(game, 'wood', 640, 400, 0);
-  put(game, 'block', 640, 360);
-  put(game, 'ball', 560, 380);
+  put(game, 'wood', 580, 632);
+  put(game, 'wood', 700, 632);
+  put(game, 'wood', 640, 612, 0);
+  put(game, 'wood', 580, 592);
+  put(game, 'wood', 700, 592);
+  put(game, 'wood', 640, 572, 0);
+  put(game, 'wood', 580, 552);
+  put(game, 'wood', 700, 552);
+  put(game, 'wood', 640, 532, 0);
+  put(game, 'wood', 640, 512, 0);
+  put(game, 'wood', 640, 492, 0);
+  put(game, 'block', 640, 472);
   game.startTest();
   runSteps(game, 260);
   game.freezeShot = true;
@@ -66,29 +84,34 @@ export function shotVehicle(game) {
   game.freezeShot = true;
 }
 
-// Build mode: half a bridge, ghost beam snapping into place, budget shown.
-export function shotBuild(game) {
+// Bridge holding: a flat deck — every beam at the same height, so the
+// crate rolls across instead of catching on a step — with the crate
+// mid-span and the HELD banner up. The beams weld to the anchor blocks,
+// so the span genuinely holds.
+export function shotBridge(game) {
   put(game, 'wood', 470, 632, 0);
-  put(game, 'wood', 560, 632, 0);
-  put(game, 'steel', 640, 632, 0);
-  game.tools.selected = 'wood';
-  game.tools.mouse = { x: 720, y: 632 };
-  game.freezeShot = true;
-}
-
-// Result: bridge holding the crate, HELD banner up. Beams rest on the
-// cliff tops and weld to the anchor blocks, so the span genuinely holds.
-export function shotResult(game) {
-  put(game, 'wood', 470, 632, 0);
+  put(game, 'steel', 520, 632, 0);
   put(game, 'wood', 560, 632, 0);
   put(game, 'wood', 650, 632, 0);
+  put(game, 'steel', 700, 632, 0);
   put(game, 'wood', 740, 632, 0);
-  put(game, 'steel', 515, 616, 0);
-  put(game, 'steel', 695, 616, 0);
   game.startTest();
   runSteps(game, 150);
   game.showResult({ held: true, stars: 3, note: 'Rock solid — and under budget.' });
   game.freezeShot = true;
 }
 
-export const SHOTS = { cover: shotCover, vehicle: shotVehicle, build: shotBuild, result: shotResult };
+// Domino chain mid-topple: a motor wheel the player built drives into
+// the row, the first dominoes are already falling and the shelf ball is
+// about to drop. A motor is the trigger a player can actually build —
+// parts place flat, there is no rotate tool, so a ramp is a scene, not
+// a build. Frozen mid-chain.
+export function shotDomino(game) {
+  put(game, 'motor', 300, 618, 0);
+  game.tools.mouse = { x: -100, y: -100 };   // keep the ghost preview off screen
+  game.startTest();
+  runSteps(game, 180);
+  game.freezeShot = true;
+}
+
+export const SHOTS = { cover: shotCover, vehicle: shotVehicle, bridge: shotBridge, domino: shotDomino };

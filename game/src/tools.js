@@ -51,7 +51,10 @@ export function placeAt(tools, x, y) {
 }
 
 // Pin: no body of its own — one revolute joint between the two parts
-// under the click point, so they can swing around the pin.
+// under the click point, so they can swing around the pin. A pin
+// replaces a rigid weld: if the two parts were welded where they touch,
+// those welds are removed, or the joint could never turn — a beam pinned
+// to a fulcrum becomes a lever, not a rigid cross.
 export function placePin(tools, x, y) {
   const sim = tools.sim;
   if (sim.spent + PARTS.pin.cost > tools.budget) return 'Not enough budget — delete something first.';
@@ -64,8 +67,20 @@ export function placePin(tools, x, y) {
     bodyB: b, pointB: { x: x - b.position.x, y: y - b.position.y },
     stiffness: 1, length: 0,
   });
+  joint.label = 'pin';
   Matter.Composite.add(sim.world, joint);
   sim.welds.push(joint);
+  for (let i = sim.welds.length - 1; i >= 0; i--) {
+    const w = sim.welds[i];
+    if (w.label !== 'weld') continue;
+    if ((w.bodyA === a && w.bodyB === b) || (w.bodyA === b && w.bodyB === a)) {
+      Matter.Composite.remove(sim.world, w);
+      sim.welds.splice(i, 1);
+    }
+  }
+  // Freed from the weld, the two parts collide again.
+  a.collisionFilter.group = 0;
+  b.collisionFilter.group = 0;
   sim.spent += PARTS.pin.cost;
   tools.onChange();
   return 'Hinge pin placed — those two parts now swing together.';

@@ -91,6 +91,24 @@ function drawGround(ctx, challenge) {
     ctx.textAlign = 'center';
     ctx.fillText('BUILD PAD', challenge.pad.x, G + 24);
   }
+  // Catapult target: a striped landing zone with a flag.
+  if (challenge.target) {
+    const t = challenge.target;
+    const cx = (t.x0 + t.x1) / 2;
+    for (let x = t.x0; x < t.x1; x += 20) {
+      ctx.fillStyle = ((x - t.x0) / 20) % 2 === 0 ? '#ffc93c' : '#241a08';
+      ctx.fillRect(x, G - 4, 20, 8);
+    }
+    ctx.strokeStyle = '#241a08';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(cx, G - 4); ctx.lineTo(cx, G - 96); ctx.stroke();
+    ctx.fillStyle = '#e05a3a';
+    ctx.beginPath(); ctx.moveTo(cx, G - 96); ctx.lineTo(cx + 34, G - 84); ctx.lineTo(cx, G - 72); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffc93c';
+    ctx.font = 'bold 15px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('TARGET', cx, G - 106);
+  }
 }
 
 function drawAnchorBlock(ctx, a) {
@@ -180,6 +198,39 @@ function drawBody(ctx, body) {
     ctx.strokeStyle = '#7d5527';
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.stroke();
+  } else if (label === 'motor') {
+    // Powered wheel: teal rim, spokes and a yellow bolt hub.
+    ctx.fillStyle = '#2fb3a3';
+    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1a6f66';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#c9fff6';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath(); ctx.moveTo(-Math.cos(a) * 18, -Math.sin(a) * 18);
+      ctx.lineTo(Math.cos(a) * 18, Math.sin(a) * 18); ctx.stroke();
+    }
+    ctx.fillStyle = '#ffd76a';
+    ctx.beginPath();
+    ctx.moveTo(2, -8); ctx.lineTo(-4, 1); ctx.lineTo(0, 1); ctx.lineTo(-2, 8); ctx.lineTo(4, -1); ctx.lineTo(0, -1);
+    ctx.closePath(); ctx.fill();
+  } else if (label === 'boulder') {
+    // Heavy grey rock with crack lines.
+    ctx.fillStyle = '#5a5f6a';
+    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#33363d';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#33363d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-14, -8); ctx.lineTo(-4, 2); ctx.lineTo(-10, 12);
+    ctx.moveTo(10, -14); ctx.lineTo(4, -2); ctx.lineTo(14, 6);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff33';
+    ctx.beginPath(); ctx.arc(-8, -10, 6, 0, Math.PI * 2); ctx.fill();
   } else {
     // Beams and blocks: polygon from vertices.
     const vs = body.vertices;
@@ -214,6 +265,42 @@ function drawBody(ctx, body) {
       for (const rx of [-w / 2 + 8, w / 2 - 8]) {
         ctx.beginPath(); ctx.arc(rx, 0, 2.5, 0, Math.PI * 2); ctx.fill();
       }
+    } else if (label === 'spring') {
+      // A coil: yellow beam with a dark zigzag running through it.
+      ctx.fillStyle = '#e8b23a';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.strokeStyle = '#9a7420';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.strokeStyle = '#7a5a10';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const coils = 6;
+      for (let i = 0; i <= coils * 2; i++) {
+        const x = -w / 2 + 6 + (i / (coils * 2)) * (w - 12);
+        const y = (i % 2 === 0 ? -1 : 1) * (h / 2 - 3);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    } else if (label === 'domino') {
+      // Standing domino: red-orange slab with two white pips.
+      ctx.fillStyle = '#d8542e';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.strokeStyle = '#8f3418';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, -h / 4, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, h / 4, 3, 0, Math.PI * 2); ctx.fill();
+    } else if (label === 'shelf') {
+      // The domino shelf: a brown ledge with a darker top edge.
+      ctx.fillStyle = '#7a5a34';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.fillStyle = '#a87c4a';
+      ctx.fillRect(-w / 2, -h / 2, w, 4);
+      ctx.strokeStyle = '#4a3820';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
     } else {
       ctx.fillStyle = '#6f6a5e';
       ctx.fillRect(-w / 2, -h / 2, w, h);
@@ -240,7 +327,7 @@ function drawGhost(ctx, ghost) {
   ctx.translate(ghost.x, ghost.y);
   ctx.rotate(ghost.angle || 0);
   const def = ghost.def;
-  if (def.kind === 'wheel' || def.kind === 'ball' || def.kind === 'pin') {
+  if (def.r !== undefined) {
     ctx.fillStyle = def.color;
     ctx.beginPath(); ctx.arc(0, 0, def.r, 0, Math.PI * 2); ctx.fill();
   } else {

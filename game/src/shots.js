@@ -98,6 +98,10 @@ export function shotBridge(game) {
   game.startTest();
   runSteps(game, 150);
   game.showResult({ held: true, stars: 3, note: 'Rock solid — and under budget.' });
+  // Screenshot only: shrink the result banner to a corner badge so the
+  // bridge and the crate over the river stay fully visible. Real
+  // gameplay never adds this class, so play is unchanged.
+  document.getElementById('banner').classList.add('compact');
   game.freezeShot = true;
 }
 
@@ -110,7 +114,7 @@ export function shotDomino(game) {
   put(game, 'motor', 300, 618, 0);
   game.tools.mouse = { x: -100, y: -100 };   // keep the ghost preview off screen
   game.startTest();
-  runSteps(game, 180);
+  runSteps(game, 150);
   game.freezeShot = true;
 }
 
